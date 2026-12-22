@@ -17,10 +17,12 @@ lte-watchdogd_INSTALL_PATH = /usr/libexec
 include $(THEOS_MAKE_PATH)/tool.mk
 
 after-stage::
-	mkdir -p "$(THEOS_STAGING_DIR)$(THEOS_PACKAGE_INSTALL_PREFIX)/usr/bin"
-	ln -sf ../libexec/lte-watchdogd "$(THEOS_STAGING_DIR)$(THEOS_PACKAGE_INSTALL_PREFIX)/usr/bin/lte-watchdog-ctl"
-	mkdir -p "$(THEOS_STAGING_DIR)$(THEOS_PACKAGE_INSTALL_PREFIX)/var/db/lte-watchdog"
-	mkdir -p "$(THEOS_STAGING_DIR)$(THEOS_PACKAGE_INSTALL_PREFIX)/var/log"
-	mkdir -p "$(THEOS_STAGING_DIR)$(THEOS_PACKAGE_INSTALL_PREFIX)/Library/LaunchDaemons"
-	chmod 0644 "$(THEOS_STAGING_DIR)$(THEOS_PACKAGE_INSTALL_PREFIX)/Library/LaunchDaemons/com.hoan.ltewatchdog.plist"
+	mkdir -p "$(THEOS_STAGING_DIR)/usr/bin"
+	ln -sf ../libexec/lte-watchdogd "$(THEOS_STAGING_DIR)/usr/bin/lte-watchdog-ctl"
+	mkdir -p "$(THEOS_STAGING_DIR)/var/db/lte-watchdog"
+	mkdir -p "$(THEOS_STAGING_DIR)/var/log"
+	chmod 0755 "$(THEOS_STAGING_DIR)/var/db/lte-watchdog" "$(THEOS_STAGING_DIR)/var/log"
+
+before-package::
+	chmod 0644 "$(THEOS_STAGING_DIR)/Library/LaunchDaemons/com.hoan.ltewatchdog.plist"
 	chmod 0755 "$(THEOS_STAGING_DIR)/DEBIAN/postinst" "$(THEOS_STAGING_DIR)/DEBIAN/prerm" "$(THEOS_STAGING_DIR)/DEBIAN/postrm"
