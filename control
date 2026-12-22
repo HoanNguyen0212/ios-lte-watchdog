@@ -1,0 +1,10 @@
+Package: com.hoan.ltewatchdog
+Name: iOS LTE Watchdog
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: Standalone Dopamine rootless LaunchDaemon and CLI that prevents iOS 15 from staying stuck on 3G by safely nudging CommCenter back to LTE with automatic rollback.
+Maintainer: HoanNguyen0212 <264761597+HoanNguyen0212@users.noreply.github.com>
+Author: HoanNguyen0212 <264761597+HoanNguyen0212@users.noreply.github.com>
+Section: System
+Tag: role::hacker
+Depends: firmware (>= 15.0)

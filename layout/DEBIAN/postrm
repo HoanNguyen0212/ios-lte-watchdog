@@ -1,0 +1,23 @@
+#!/bin/sh
+set -u
+
+JB_PREFIX="/var/jb"
+DB_DIR="${JB_PREFIX}/var/db/lte-watchdog"
+LOCK_FILE="${DB_DIR}/lock-active"
+LOG_FILE="${JB_PREFIX}/var/log/lte-watchdog.log"
+LOG_OLD="${JB_PREFIX}/var/log/lte-watchdog.log.1"
+PREFS_FILE="${JB_PREFIX}/var/mobile/Library/Preferences/com.hoan.ltewatchdog.plist"
+
+case "${1:-}" in
+    remove)
+        rm -f "$LOCK_FILE" 2>/dev/null || true
+        ;;
+    purge)
+        rm -f "$LOCK_FILE" "$LOG_FILE" "$LOG_OLD" "$PREFS_FILE" 2>/dev/null || true
+        rmdir "$DB_DIR" 2>/dev/null || true
+        ;;
+    *)
+        ;;
+esac
+
+exit 0

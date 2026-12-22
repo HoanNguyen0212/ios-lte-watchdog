@@ -1,0 +1,109 @@
+name: CI — Tests & Rootless Deb Build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+jobs:
+  unit-tests:
+    name: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run C99 unit tests, shell/plist checks, and privacy scan
+        run: sh tests/check.sh
+
+  build-rootless-deb:
+    name: build-rootless-deb
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Theos build dependencies
+        run: brew install ldid make dpkg
+
+      - name: Setup Theos
+        uses: Randomblock1/theos-action@v1
+        with:
+          theos-src: https://github.com/theos/theos.git
+
+      - name: Setup iOS SDKs
+        run: |
+          set -eu
+          mkdir -p "$THEOS/sdks"
+          cd "$THEOS/sdks"
+          git clone --depth=1 https://github.com/theos/sdks.git temp_sdks
+          cp -R temp_sdks/*.sdk .
+          rm -rf temp_sdks
+          ls -la "$THEOS/sdks"
+
+      - name: Lint plists
+        run: |
+          set -eu
+          plutil -lint entitlements.plist
+          plutil -lint layout/Library/LaunchDaemons/com.hoan.ltewatchdog.plist
+
+      - name: Build rootless .deb
+        run: |
+          set -eu
+          FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless THEOS_PACKAGE_COMPRESSION_TYPE=gzip make package
+
+      - name: Verify .deb, Mach-O, entitlements, scripts, and generate SHA256SUMS
+        run: |
+          set -eu
+          DEB_PATH=$(ls -1 packages/*iphoneos-arm64.deb | head -n 1)
+          echo "Built: $DEB_PATH"
+          dpkg-deb -I "$DEB_PATH"
+          dpkg-deb -c "$DEB_PATH"
+
+          TMP_EXT=$(mktemp -d)
+          TMP_CTRL=$(mktemp -d)
+          trap 'rm -rf "$TMP_EXT" "$TMP_CTRL"' EXIT
+
+          dpkg-deb -x "$DEB_PATH" "$TMP_EXT"
+          dpkg-deb -e "$DEB_PATH" "$TMP_CTRL"
+
+          echo "=== Control archive ==="
+          ls -la "$TMP_CTRL"
+          for s in postinst prerm postrm; do
+            test -x "$TMP_CTRL/$s"
+            echo "Verified executable: DEBIAN/$s"
+          done
+
+          BIN="$TMP_EXT/var/jb/usr/libexec/lte-watchdogd"
+          LINK="$TMP_EXT/var/jb/usr/bin/lte-watchdog-ctl"
+          PLIST="$TMP_EXT/var/jb/Library/LaunchDaemons/com.hoan.ltewatchdog.plist"
+
+          test -f "$BIN"
+          test -L "$LINK"
+          test -f "$PLIST"
+          plutil -lint "$PLIST"
+
+          echo "=== file ==="
+          file "$BIN"
+          echo "=== readlink ==="
+          readlink "$LINK"
+          echo "=== otool -L ==="
+          otool -L "$BIN"
+          echo "=== ldid -e ==="
+          ENTS=$(ldid -e "$BIN")
+          echo "$ENTS"
+          echo "$ENTS" | grep -q "com.apple.CommCenter.fine-grained"
+          echo "$ENTS" | grep -q "platform-application"
+          echo "Verified embedded entitlements!"
+
+          mkdir -p dist
+          cp "$DEB_PATH" dist/
+          (cd dist && shasum -a 256 ./*.deb > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - name: Upload rootless .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-lte-watchdog-rootless-deb
+          path: dist/*
