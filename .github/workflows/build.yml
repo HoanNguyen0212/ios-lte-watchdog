@@ -19,13 +19,14 @@ jobs:
 
   build-rootless-deb:
     name: build-rootless-deb
-    runs-on: macos-15-intel
+    runs-on: macos-26
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install Theos build dependencies
-        run: brew install ldid make dpkg
+        run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ldid dpkg
 
       - name: Setup Theos
         uses: Randomblock1/theos-action@v1
@@ -51,7 +52,7 @@ jobs:
       - name: Build rootless .deb
         run: |
           set -eu
-          FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless THEOS_PACKAGE_COMPRESSION_TYPE=gzip make package
+          FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless THEOS_PACKAGE_COMPRESSION_TYPE=gzip THEOS_PLATFORM_DEB_COMPRESSION_TYPE=gzip make package
 
       - name: Verify .deb, Mach-O, entitlements, scripts, and generate SHA256SUMS
         run: |
